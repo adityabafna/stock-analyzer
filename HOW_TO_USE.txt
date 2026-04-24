@@ -1,0 +1,37 @@
+================================================================================
+  STOCK PORTFOLIO ANALYZER - HOW TO USE
+================================================================================
+
+QUICK START:
+1. Double-click START.bat
+2. Wait 30 seconds
+3. Browser opens automatically
+4. Upload your portfolio Excel/CSV file (any broker)
+5. Click "My Portfolio"
+6. Click "Analyze" on any stock
+
+FILES YOU NEED:
+- START.bat - Launch the application
+- backend/ - Server code
+- frontend/ - Web interface
+- data/ - Uploaded files stored here
+- requirements.txt - Python dependencies
+
+TROUBLESHOOTING:
+If "Incomplete data" error:
+1. Close all terminal windows
+2. Press F12 in browser
+3. Go to Console tab
+4. Click Analyze again
+5. Look for "=== API Response ==="
+6. Check what fields are present
+
+FEATURES:
+- Works with ANY broker (Groww, Zerodha, Angel One, etc)
+- ISIN-based symbol mapping for accuracy
+- Technical indicators: RSI, MACD, Moving Averages, Bollinger Bands
+- Buy/Sell/Hold recommendations with confidence levels
+- Interactive charts (price, RSI, MACD, volume)
+- Support and resistance levels
+
+================================================================================
