@@ -55,18 +55,22 @@ function PortfolioAnalysis() {
     loadPortfolio();
   }, []);
 
-  const loadPortfolio = async () => {
+  const loadPortfolio = () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/portfolio/analyze');
-      setPortfolioData(response.data);
+      const storedData = localStorage.getItem('portfolioData');
+
+      if (!storedData) {
+        setError('No portfolio data found. Please upload again.');
+        setTimeout(() => navigate('/upload'), 2000);
+        return;
+      }
+
+      const parsedData = JSON.parse(storedData);
+      setPortfolioData(parsedData);
       setError('');
     } catch (err) {
-      if (err.response?.status === 404) {
-        setError('No portfolio found. Please upload your portfolio first.');
-        setTimeout(() => navigate('/upload'), 2000);
-      } else {
-        setError('Failed to load portfolio data.');
-      }
+      console.error('Error loading portfolio:', err);
+      setError('Failed to load portfolio data.');
     } finally {
       setLoading(false);
     }
@@ -79,7 +83,9 @@ function PortfolioAnalysis() {
     setStockAnalysis(null);
 
     try {
-      const response = await axios.get(`http://localhost:5000/api/stock/${symbol}/detailed-analysis`, {
+      const API_BASE = "http://localhost:5000";
+
+      const response = await axios.get(`${API_BASE}/api/stock/${symbol}/detailed-analysis`, {
         params: { period: '1y' }
       });
 
@@ -90,7 +96,21 @@ function PortfolioAnalysis() {
       console.log('Has signals?', !!response.data.signals);
       console.log('Has historical_data?', !!response.data.historical_data);
 
-      setStockAnalysis(response.data);
+      const data = response.data;
+
+      console.log("RAW API RESPONSE:", data);
+
+      // 🚨 FIX: handle array response issue
+      if (Array.isArray(data)) {
+        console.error("❌ Backend returned ARRAY instead of OBJECT");
+
+        setStockAnalysis({
+          error: "Invalid API response format (array received)",
+          raw: data
+        });
+      } else {
+        setStockAnalysis(data);
+      }
     } catch (err) {
       console.error('Error analyzing stock:', err);
       console.error('Error response:', err.response?.data);
@@ -162,7 +182,7 @@ function PortfolioAnalysis() {
     );
   }
 
-  const { summary, top_winners, top_losers, all_stocks } = portfolioData;
+  const { summary, top_winners, top_losers, stocks } = portfolioData;
 
   return (
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
@@ -246,7 +266,7 @@ function PortfolioAnalysis() {
               Top Performers
             </Typography>
             <List>
-              {top_winners.map((stock, idx) => (
+              {top_winners?.map((stock, idx) => (
                 <React.Fragment key={idx}>
                   <ListItem>
                     <ListItemText
@@ -296,7 +316,7 @@ function PortfolioAnalysis() {
               Needs Attention
             </Typography>
             <List>
-              {top_losers.map((stock, idx) => (
+              {top_losers?.map((stock, idx) => (
                 <React.Fragment key={idx}>
                   <ListItem>
                     <ListItemText
@@ -358,8 +378,9 @@ function PortfolioAnalysis() {
                 <TableCell align="center"><strong>Action</strong></TableCell>
               </TableRow>
             </TableHead>
-            <TableBody>
-              {all_stocks.map((stock, idx) => (
+          <TableBody>
+            {stocks && stocks.length > 0 ? (
+              stocks.map((stock, idx) => (
                 <TableRow key={idx} hover>
                   <TableCell>
                     <Typography variant="body2" fontWeight="bold">
@@ -369,25 +390,40 @@ function PortfolioAnalysis() {
                       {stock.StockName}
                     </Typography>
                   </TableCell>
+
                   <TableCell align="right">{stock.Quantity}</TableCell>
-                  <TableCell align="right">{formatCurrency(stock.BuyPrice)}</TableCell>
+
+                  <TableCell align="right">
+                    {formatCurrency(stock.BuyPrice)}
+                  </TableCell>
+
                   <TableCell align="right">
                     <Typography
                       variant="body2"
-                      color={stock.CurrentPrice >= stock.BuyPrice ? 'success.main' : 'error.main'}
+                      color={
+                        stock.CurrentPrice >= stock.BuyPrice
+                          ? 'success.main'
+                          : 'error.main'
+                      }
                     >
                       {formatCurrency(stock.CurrentPrice)}
                     </Typography>
                   </TableCell>
+
                   <TableCell align="right">
                     <Box>
                       <Typography
                         variant="body2"
-                        color={stock.ProfitLoss >= 0 ? 'success.main' : 'error.main'}
+                        color={
+                          stock.ProfitLoss >= 0
+                            ? 'success.main'
+                            : 'error.main'
+                        }
                         fontWeight="bold"
                       >
                         {formatCurrency(stock.ProfitLoss)}
                       </Typography>
+
                       <Chip
                         label={formatPercentage(stock.PL_Percentage)}
                         color={stock.ProfitLoss >= 0 ? 'success' : 'error'}
@@ -395,6 +431,7 @@ function PortfolioAnalysis() {
                       />
                     </Box>
                   </TableCell>
+
                   <TableCell align="center">
                     <Button
                       variant="contained"
@@ -406,11 +443,19 @@ function PortfolioAnalysis() {
                     </Button>
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={6} align="center">
+                  No stocks found
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
       </Paper>
+
 
       {/* Analysis Dialog */}
       <Dialog

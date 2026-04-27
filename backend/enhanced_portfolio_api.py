@@ -8,7 +8,11 @@ import os
 import pandas as pd
 from datetime import datetime
 import logging
-
+def safe_round(value):
+    try:
+        return round(value, 2) if pd.notna(value) else None
+    except:
+        return None
 from data_fetcher import StockDataFetcher
 from technical_analysis import TechnicalAnalyzer
 from universal_portfolio_parser import UniversalPortfolioParser
@@ -209,24 +213,24 @@ def get_detailed_recommendation(symbol, stock_data, analyzed_data, signals):
     # Key levels
     support_resistance = analyzer.find_support_resistance(stock_data)
     recommendation['key_levels'] = {
-        'current_price': round(latest['Close'], 2),
-        'nearest_support': round(support_resistance['support'][-1], 2) if support_resistance['support'] else None,
-        'nearest_resistance': round(support_resistance['resistance'][0], 2) if support_resistance['resistance'] else None,
-        'sma_50': round(latest['SMA_50'], 2),
-        'sma_200': round(latest['SMA_200'], 2)
+        'current_price': safe_round(latest['Close']),
+        'nearest_support': safe_round(support_resistance['support'][-1]) if support_resistance['support'] else None,
+        'nearest_resistance': safe_round(support_resistance['resistance'][0]) if support_resistance['resistance'] else None,
+        'sma_50': safe_round(latest['SMA_50']),
+        'sma_200': safe_round(latest['SMA_200'])
     }
 
     # Indicators snapshot
     recommendation['indicators_snapshot'] = {
-        'RSI': round(latest['RSI'], 2),
-        'MACD': round(latest['MACD'], 2),
-        'MACD_Signal': round(latest['MACD_Signal'], 2),
-        'SMA_20': round(latest['SMA_20'], 2),
-        'SMA_50': round(latest['SMA_50'], 2),
-        'SMA_200': round(latest['SMA_200'], 2),
-        'BB_Upper': round(latest['BB_Upper'], 2),
-        'BB_Lower': round(latest['BB_Lower'], 2),
-        'Volume_Ratio': round(latest['Volume_Ratio'], 2)
+        'RSI': safe_round(latest['RSI']),
+        'MACD': safe_round(latest['MACD']),
+        'MACD_Signal': safe_round(latest['MACD_Signal']),
+        'SMA_20': safe_round(latest['SMA_20']),
+        'SMA_50': safe_round(latest['SMA_50']),
+        'SMA_200': safe_round(latest['SMA_200']),
+        'BB_Upper': safe_round(latest['BB_Upper']),
+        'BB_Lower': safe_round(latest['BB_Lower']),
+        'Volume_Ratio': safe_round(latest['Volume_Ratio'])
     }
 
     return recommendation
@@ -341,10 +345,10 @@ def analyze_portfolio():
             'num_winners': len(winners),
             'num_losers': len(losers)
         },
+        'all_stocks': portfolio_df.to_dict('records'),   # 🔥 IMPORTANT CHANGE
         'top_winners': winners.head(5)[['Symbol', 'StockName', 'ProfitLoss', 'PL_Percentage']].to_dict('records'),
-        'top_losers': losers.head(5)[['Symbol', 'StockName', 'ProfitLoss', 'PL_Percentage']].to_dict('records'),
-        'all_stocks': portfolio_df.to_dict('records')
-    })
+        'top_losers': losers.head(5)[['Symbol', 'StockName', 'ProfitLoss', 'PL_Percentage']].to_dict('records')
+}   )
 
 
 @app.route('/api/stock/<symbol>/detailed-analysis', methods=['GET'])
@@ -404,16 +408,16 @@ def get_detailed_stock_analysis(symbol):
 
         # Prepare indicators in the format frontend expects
         indicators_data = {
-            'rsi': round(latest['RSI'], 2),
-            'macd': round(latest['MACD'], 2),
-            'macd_signal': round(latest['MACD_Signal'], 2),
-            'sma_20': round(latest['SMA_20'], 2),
-            'sma_50': round(latest['SMA_50'], 2),
-            'sma_100': round(latest['SMA_100'], 2) if 'SMA_100' in latest else None,
-            'sma_200': round(latest['SMA_200'], 2) if 'SMA_200' in latest else None,
-            'bb_upper': round(latest['BB_Upper'], 2),
-            'bb_lower': round(latest['BB_Lower'], 2),
-            'volume': int(latest['Volume'])
+            'rsi': safe_round(latest['RSI']),
+            'macd': safe_round(latest['MACD']),
+            'macd_signal': safe_round(latest['MACD_Signal']),
+            'sma_20': safe_round(latest['SMA_20']),
+            'sma_50': safe_round(latest['SMA_50']),
+            'sma_100': safe_round(latest['SMA_100']) if 'SMA_100' in latest else None,
+            'sma_200': safe_round(latest['SMA_200']) if 'SMA_200' in latest else None,
+            'bb_upper': safe_round(latest['BB_Upper']),
+            'bb_lower': safe_round(latest['BB_Lower']),
+            'volume': int(latest['Volume']) if pd.notna(latest['Volume']) else 0
         }
 
         # Prepare signals data with bullish/bearish lists
@@ -442,7 +446,23 @@ def get_detailed_stock_analysis(symbol):
         logger.info(f"Analysis successful for {symbol}")
         logger.info(f"Response includes: indicators={indicators_data is not None}, signals={signals_data is not None}, historical_data={len(chart_data) if chart_data is not None else 0} records")
 
-        return jsonify(response_data)
+        print("========== FINAL RESPONSE ==========")
+        print(type(response_data))
+        print(response_data.keys() if isinstance(response_data, dict) else "NOT A DICT")
+        print("===================================")
+
+        def clean_nan(obj):
+            if isinstance(obj, dict):
+                return {k: clean_nan(v) for k, v in obj.items()}
+            elif isinstance(obj, list):
+                return [clean_nan(v) for v in obj]
+            elif pd.isna(obj):
+                return None
+            return obj
+
+        cleaned_response = clean_nan(response_data)
+
+        return jsonify(cleaned_response)
 
     except Exception as e:
         logger.error(f"Error analyzing {symbol}: {str(e)}")

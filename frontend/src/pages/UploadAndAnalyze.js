@@ -48,9 +48,9 @@ function UploadAndAnalyze() {
       ];
 
       const isValidType = validTypes.includes(file.type) ||
-                         file.name.endsWith('.csv') ||
-                         file.name.endsWith('.xlsx') ||
-                         file.name.endsWith('.xls');
+        file.name.endsWith('.csv') ||
+        file.name.endsWith('.xlsx') ||
+        file.name.endsWith('.xls');
 
       if (isValidType) {
         setSelectedFile(file);
@@ -93,9 +93,11 @@ function UploadAndAnalyze() {
       setActiveStep(2);
 
       // Navigate to analysis page after 2 seconds
-      setTimeout(() => {
-        navigate('/portfolio-analysis');
-      }, 2000);
+      const analysisResponse = await axios.get('http://localhost:5000/api/portfolio/analyze');
+
+      localStorage.setItem('portfolioData', JSON.stringify(analysisResponse.data));
+
+      navigate('/portfolio-analysis');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to upload portfolio. Please check the file format.');
       setActiveStep(1);
